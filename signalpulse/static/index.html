@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignalPulse - Deal Room &amp; Conversion Control Tower</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{background:#070b14;color:#e2e8f0}.card{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:16px}
+.btn{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:13px}.btn:hover{background:#334155}
+.pri{background:#4f46e5;border-color:#6366f1}.pri:hover{background:#6366f1}pre{white-space:pre-wrap;font-size:12px}</style>
+</head>
+<body class="p-4 md:p-6 font-sans">
+<header class="flex items-center justify-between mb-4">
+  <div><h1 class="text-xl font-bold">SignalPulse <span class="text-indigo-400">Deal Room</span></h1>
+  <p class="text-xs text-slate-400">Autonomous deal intelligence, objection AI council &amp; sales co-pilot</p></div>
+  <span id="pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-600">RECONNECTING</span>
+</header>
+
+<section class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+  <div class="card"><p class="text-xs text-slate-400">Active Deals &amp; Hot Replies</p><p id="k1" class="text-2xl font-bold">-</p><p id="k1s" class="text-xs text-slate-400"></p></div>
+  <div class="card"><p class="text-xs text-slate-400">Booked Meetings &amp; Pipeline</p><p id="k2" class="text-2xl font-bold">-</p><p id="k2s" class="text-xs text-slate-400"></p></div>
+  <div class="card"><p class="text-xs text-slate-400">AI Hallucination Guard &amp; Latency</p><p id="k3" class="text-2xl font-bold">-</p><p id="k3s" class="text-xs text-slate-400"></p></div>
+  <div class="card"><p class="text-xs text-slate-400">Net Annualized SaaS Savings</p><p id="k4" class="text-2xl font-bold">-</p><p id="k4s" class="text-xs text-slate-400"></p></div>
+</section>
+
+<section class="card mb-4">
+  <p class="text-sm font-semibold mb-2">Interactive Deal Room &amp; Chaos Demo Bar</p>
+  <div class="flex flex-wrap gap-2">
+    <button class="btn pri" onclick="demo('pricing')">Simulate Pricing + Demo Reply (Sarah @ ApexScale)</button>
+    <button class="btn" onclick="demo('competitor')">Simulate Competitor Objection Reply</button>
+    <button class="btn" onclick="demo('referral')">Simulate Colleague Referral (Talk to Mark)</button>
+    <button class="btn" onclick="demo('booked')">Simulate Cal.com Call Booked</button>
+    <button class="btn" onclick="demo('bridge')">Run RelayGuard Cross-Service Handshake</button>
+    <button class="btn" onclick="downloadReport()">Download Executive Client Report</button>
+  </div>
+  <p id="msg" class="text-xs text-slate-400 mt-2"></p>
+</section>
+
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  <div class="card"><h2 class="font-semibold mb-2">1. Deal Approval Queue &amp; Company Dossier</h2><div id="deals" class="space-y-3 max-h-[640px] overflow-auto"></div></div>
+  <div class="card"><h2 class="font-semibold mb-2">2. Pre-Call Battlecards</h2><div id="briefs" class="space-y-3 max-h-[640px] overflow-auto"></div></div>
+  <div class="card"><h2 class="font-semibold mb-2">3. Lead Cadence State Machine</h2>
+    <p class="text-xs text-slate-400 mb-2">ACTIVE_SEQUENCE &rarr; PAUSED_IN_CONVO &rarr; BOOKED</p><div id="cad" class="space-y-2"></div></div>
+  <div class="card"><h2 class="font-semibold mb-2">4. Worker Health &amp; RelayGuard Bridge</h2><div id="workers" class="text-sm space-y-1"></div><pre id="bridge" class="mt-3 text-slate-300"></pre></div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=t=>$('msg').textContent=t;
+async function j(u,o){const r=await fetch(u,o);const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){d=t}
+  if(!r.ok)throw new Error(typeof d==='object'?JSON.stringify(d.detail||d):t);return d}
+const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+const txt=x=>x==null?'':(typeof x==='string'?x:(x.body||x.text||x.content||JSON.stringify(x,null,2)));
+const uid=()=>Math.random().toString(36).slice(2,8);
+
+let spec=null;
+async function loadSpec(){if(!spec)spec=await j('/openapi.json');return spec}
+function enumFor(re){const sc=(spec.components||{}).schemas||{};
+  for(const s of Object.values(sc)){if(s.enum&&s.enum.some(v=>re.test(v)))return s.enum.find(v=>re.test(v))}return null}
+
+const SCEN={
+ pricing:{name:'Sarah Chen',email:'sarah@apexscale.io',domain:'apexscale.io',cls:'interested',text:'Hi, this looks interesting. Can you send pricing and set up a demo this week?'},
+ competitor:{name:'Dan Ortiz',email:'dan@northwind.com',domain:'northwind.com',cls:'objection',text:'We already use Outreach and Salesloft. Why would we switch?'},
+ referral:{name:'Priya Nair',email:'priya@helioscloud.com',domain:'helioscloud.com',cls:'referral',text:'Not my area - please talk to Mark (mark@helioscloud.com), he owns sales tooling.'}};
+
+async function eventPayload(k){await loadSpec();const sc=SCEN[k],id=uid();
+  const sch=spec.paths['/api/v1/events/reply-triaged'].post.requestBody.content['application/json'].schema||{};
+  const props=sch.properties||{};const out={};
+  for(const [n,p] of Object.entries(props)){const l=n.toLowerCase();let v;
+    if(/event_id|^id$/.test(l))v='evt_'+id;else if(/lead_id/.test(l))v='lead_'+sc.domain.split('.')[0]+'_'+id;
+    else if(/email/.test(l))v=sc.email;else if(/domain/.test(l))v=sc.domain;else if(/name/.test(l))v=sc.name;
+    else if(/subject/.test(l))v='Re: Quick question';else if(/class|intent|label|categor/.test(l))v=(p.enum&&p.enum[0])||sc.cls;
+    else if(/body|text|content|message|reply/.test(l))v=sc.text;else if(/time|_at$|date/.test(l))v=new Date().toISOString();
+    else if(p.type==='number'||p.type==='integer')v=0.9;else if(p.type==='boolean')v=true;
+    else if(p.type==='array')v=[];else if(p.type==='object')v={};else v=p.default!==undefined?p.default:'demo';
+    out[n]=v}
+  if(!Object.keys(out).length)Object.assign(out,{event_id: "evt_" + Date.now()+id,lead_id:'lead_'+id,lead_email:sc.email,company_domain:sc.domain,reply_body:sc.text});
+  return out}
+
+async function demo(k){try{say('Running...');let r;
+  if(k==='bridge')r=await post('/api/v1/bridge/sync-demo',{});
+  else if(k==='booked'){const d=(await j('/api/v1/deals/all')).deals[0];const e=d?d.lead_email:'sarah@apexscale.io';
+    r=await post('/api/v1/webhooks/calendar-booked',{triggerEvent:'BOOKING_CREATED',lead_id:d?d.lead_id:'lead_demo',lead_email:e,email:e,
+      start_time:new Date(Date.now()+864e5).toISOString(),payload:{attendees:[{email:e,name:'Prospect'}],startTime:new Date(Date.now()+864e5).toISOString(),title:'SignalPulse Demo'}})}
+  else r=await post('/api/v1/events/reply-triaged',await eventPayload(k));
+  say('OK: '+JSON.stringify(r).slice(0,220));refresh()}catch(e){say('Error: '+e.message)}}
+
+async function act(id,kind){try{await loadSpec();const re=kind==='A'?/approve.*(a|direct)/i:kind==='B'?/approve.*(b|consult)/i:/mute|stop|reject/i;
+  const action=enumFor(re);if(!action)throw new Error('no matching action in DealAction schema');
+  await post('/api/v1/deals/'+encodeURIComponent(id)+'/action',{action});say('Applied '+action);refresh()}catch(e){say('Error: '+e.message)}}
+
+async function downloadReport(){try{const r=await j('/api/v1/reports/executive-summary');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.markdown],{type:'text/markdown'}));
+  a.download='signalpulse-executive-report.md';a.click();say('Report downloaded')}catch(e){say('Error: '+e.message)}}
+
+function dealCard(d){const ds=d.dossier||{},tech=ds.tech_stack||ds.detected_tech_stack||ds.technologies||[];
+  const hire=ds.hiring_velocity!=null?ds.hiring_velocity:(ds.hiring||'n/a'),urg=ds.urgency_score!=null?ds.urgency_score:d.intent_score;
+  const pend=String(d.status).toUpperCase().includes('PENDING');
+  return `<div class="border border-slate-700 rounded-lg p-3"><div class="flex justify-between text-sm"><b>${esc(d.lead_email)}</b>
+  <span class="text-indigo-300">${esc(d.deal_state)} &middot; ${esc(d.status)}</span></div>
+  <p class="text-xs text-slate-400 mt-1">Intent ${esc(d.intent_score)} &middot; Urgency ${esc(urg)} &middot; Hiring ${esc(typeof hire==='object'?JSON.stringify(hire):hire)} &middot; Stack ${esc(Array.isArray(tech)?tech.join(' / '):JSON.stringify(tech))}</p>
+  <p class="text-xs mt-1 ${d.hallucination_check_passed?'text-emerald-400':'text-rose-400'}">${d.hallucination_check_passed?'Guard verified':'Guard flagged: '+esc((d.guard_violations||[]).join('; '))}</p>
+  <details class="mt-2"><summary class="text-xs cursor-pointer">Company dossier</summary><pre>${esc(JSON.stringify(ds,null,2))}</pre></details>
+  <div class="grid grid-cols-2 gap-2 mt-2"><div><p class="text-xs text-slate-400">Draft A (Direct)</p><pre>${esc(txt(d.draft_a_direct))}</pre></div>
+  <div><p class="text-xs text-slate-400">Draft B (Consultative)</p><pre>${esc(txt(d.draft_b_consultative))}</pre></div></div>
+  ${pend?`<div class="flex gap-2 mt-2"><button class="btn pri" onclick="act('${esc(d.deal_id)}','A')">Approve Draft A</button>
+  <button class="btn pri" onclick="act('${esc(d.deal_id)}','B')">Approve Draft B</button><button class="btn" onclick="act('${esc(d.deal_id)}','M')">Mute</button></div>`:''}</div>`}
+
+const stateColor=s=>/BOOK/.test(s)?'bg-emerald-700':/PAUSE/.test(s)?'bg-amber-700':'bg-indigo-700';
+async function refresh(){try{
+  const [m,all,cad,br,w,bs]=await Promise.all([j('/api/v1/roi/metrics'),j('/api/v1/deals/all'),j('/api/v1/cadence/states'),j('/api/v1/briefs'),j('/api/v1/workers'),j('/api/v1/bridge/status')]);
+  const appr=all.deals.filter(d=>/APPROVED|SENT/i.test(d.status)).length;
+  $('k1').textContent=m.pending_deals+' pending / '+m.hot_replies+' hot';$('k1s').textContent=appr+' approved/sent of '+m.total_deals+' deals';
+  $('k2').textContent=m.booked_calls_count+' booked / $'+Math.round(m.pipeline_value_usd).toLocaleString();$('k2s').textContent='Conversion '+(m.conversion_rate*100).toFixed(1)+'%';
+  $('k3').textContent=(m.verified_ratio*100).toFixed(0)+'% Verified';$('k3s').textContent=m.avg_response_latency_ms+' ms avg - '+m.hallucination_blocks_prevented+' blocks prevented';
+  $('k4').textContent='$'+Math.round(m.annual_saas_savings_usd).toLocaleString()+'/yr saved';$('k4s').textContent='vs $'+m.legacy_saas_monthly_usd+'/mo legacy stack';
+  $('deals').innerHTML=all.deals.map(dealCard).join('')||'<p class="text-sm text-slate-500">No deals yet - click a simulation button.</p>';
+  $('briefs').innerHTML=br.briefs.map(b=>`<div class="border border-slate-700 rounded-lg p-3"><pre>${esc(typeof b==='string'?b:JSON.stringify(b,null,2))}</pre></div>`).join('')||'<p class="text-sm text-slate-500">No battlecards yet - simulate a booked call.</p>';
+  $('cad').innerHTML=cad.leads.map(l=>`<div class="flex justify-between text-sm"><span>${esc(l.lead_email||l.lead_id)}</span><span class="px-2 rounded ${stateColor(String(l.state))}">${esc(l.state)}</span></div>`).join('')||'<p class="text-sm text-slate-500">No leads tracked.</p>';
+  $('workers').innerHTML=(w.workers||[]).map(x=>`<div class="flex justify-between"><span>${esc(x.name)}</span><span class="text-slate-400">${esc(x.status||x.state||'running')}</span></div>`).join('');
+  $('bridge').textContent=JSON.stringify(bs,null,2)}catch(e){say('Refresh error: '+e.message)}}
+
+let ws,poll,pend=false;
+function setPill(on){const p=$('pill');p.textContent=on?'LIVE':'RECONNECTING';p.className='px-3 py-1 rounded-full text-xs font-bold '+(on?'bg-emerald-600':'bg-amber-600')}
+function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/telemetry');
+  ws.onopen=()=>{setPill(true);refresh()};ws.onmessage=()=>{if(!pend){pend=true;setTimeout(()=>{pend=false;refresh()},400)}};
+  ws.onclose=()=>{setPill(false);setTimeout(connect,2000)};ws.onerror=()=>ws.close()}
+connect();refresh();setInterval(()=>{if(!ws||ws.readyState!==1)refresh()},3000);setInterval(()=>{if(ws&&ws.readyState===1)refresh()},1000);
+</script>
+</body>
+</html>

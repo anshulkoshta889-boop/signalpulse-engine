@@ -1,0 +1,39 @@
+services:
+  signalpulse:
+    build: .
+    container_name: signalpulse
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    environment:
+      SIGNALPULSE_DB_PATH: /data/signalpulse.db
+      RELAYGUARD_URL: http://relayguard:8000
+    volumes:
+      - signalpulse_data:/data
+    depends_on:
+      - relayguard
+    networks:
+      - signal-net
+    restart: unless-stopped
+
+  relayguard:
+    build: ${RELAYGUARD_CONTEXT:-../relayguard-engine}
+    container_name: relayguard
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - relayguard_data:/data
+    networks:
+      - signal-net
+    restart: unless-stopped
+
+networks:
+  signal-net:
+    driver: bridge
+
+volumes:
+  signalpulse_data:
+  relayguard_data:
